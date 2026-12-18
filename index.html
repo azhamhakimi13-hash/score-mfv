@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Medal Check">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#0b5fff">
+  <meta name="format-detection" content="telephone=no">
+  <title>SCORE Marathon Face Verification</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>SCORE MARATHON</h1>
+    <span>Face Verification · experimental prototype</span>
+  </div>
+  <div id="statusPill" class="pill" aria-live="polite">…</div>
+</header>
+
+<div id="banner" class="banner hidden" role="status"></div>
+
+<main id="app">
+
+  <!-- ============ DASHBOARD ============ -->
+  <section id="view-dashboard" class="view active" aria-label="Dashboard">
+    <h2>Dashboard</h2>
+    <div class="stats">
+      <div class="stat"><div class="num" id="statRegistered">0</div><div class="lbl">Registered</div></div>
+      <div class="stat"><div class="num" id="statFace">0</div><div class="lbl">Face registered</div></div>
+      <div class="stat"><div class="num" id="statVerified">0</div><div class="lbl">Verified</div></div>
+      <div class="stat good"><div class="num" id="statCollected">0</div><div class="lbl">Medal collected</div></div>
+      <div class="stat warn"><div class="num" id="statPending">0</div><div class="lbl">Pending</div></div>
+      <div class="stat bad"><div class="num" id="statDuplicates">0</div><div class="lbl">Duplicate attempts</div></div>
+    </div>
+    <div class="card">
+      <div class="row between"><strong>Collection progress</strong><span id="progressText">0%</span></div>
+      <div class="progress"><div class="bar" id="collectBar" style="width:0%"></div></div>
+    </div>
+    <div class="card">
+      <h3>System status</h3>
+      <ul id="systemStatus" class="plain"></ul>
+    </div>
+    <div class="card">
+      <h3>Recent activity</h3>
+      <ul id="activityList" class="activity"></ul>
+    </div>
+  </section>
+
+  <!-- ============ REGISTER ============ -->
+  <section id="view-register" class="view" aria-label="Register participant">
+    <h2>Register participant</h2>
+    <form id="registerForm" class="card" novalidate autocomplete="off">
+      <label for="regName">Full name</label>
+      <input id="regName" type="text" maxlength="80" autocapitalize="words" autocomplete="off" spellcheck="false">
+
+      <label for="regBib">Bib number</label>
+      <input id="regBib" type="text" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false">
+
+      <label class="check">
+        <input id="regConsent" type="checkbox">
+        <span>The participant has agreed that their name, bib number and face data (a list of numbers describing the face, plus a small photo) are stored on this device for medal verification.</span>
+      </label>
+
+      <p id="registerError" class="error hidden" role="alert"></p>
+
+      <div class="stack">
+        <button type="button" id="regSaveFace" class="btn primary big">Save &amp; register face</button>
+        <button type="button" id="regSaveOnly" class="btn">Save without face (add later)</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ============ FACE ENROLMENT ============ -->
+  <section id="view-enroll" class="view" aria-label="Face registration">
+    <h2>Face registration</h2>
+    <div class="card" id="enrollWho"></div>
+
+    <div class="camera-box" id="enrollCameraBox">
+      <video id="enrollVideo" playsinline muted autoplay></video>
+      <div class="oval"></div>
+      <div class="cam-placeholder">Camera is off</div>
+    </div>
+    <p id="enrollHint" class="hint"></p>
+    <p id="enrollError" class="error hidden" role="alert"></p>
+
+    <div id="enrollSamples" class="samples"></div>
+
+    <div class="stack">
+      <button type="button" id="enrollStart" class="btn primary big">Start camera</button>
+      <button type="button" id="enrollCapture" class="btn primary big hidden">Capture sample</button>
+      <button type="button" id="enrollSave" class="btn good big hidden">Save face registration</button>
+      <button type="button" id="enrollRetake" class="btn hidden">Start samples again</button>
+      <button type="button" id="enrollCancel" class="btn">Cancel</button>
+    </div>
+  </section>
+
+  <!-- ============ VERIFY ============ -->
+  <section id="view-verify" class="view" aria-label="Verify and issue medal">
+    <h2>Verify &amp; medal</h2>
+    <div class="segmented" role="tablist">
+      <button type="button" id="modeFace" class="seg active" role="tab">Face scan</button>
+      <button type="button" id="modeManual" class="seg" role="tab">Manual</button>
+    </div>
+
+    <div id="facePanel">
+      <div class="camera-box" id="verifyCameraBox">
+        <video id="verifyVideo" playsinline muted autoplay></video>
+        <div class="oval"></div>
+        <div class="cam-placeholder">Camera is off</div>
+      </div>
+      <div class="stack">
+        <button type="button" id="verifyStart" class="btn primary big">Start camera</button>
+        <button type="button" id="verifyScan" class="btn primary big hidden">Scan face</button>
+        <button type="button" id="verifyStop" class="btn hidden">Stop camera</button>
+      </div>
+    </div>
+
+    <div id="manualPanel" class="hidden">
+      <div class="card">
+        <label for="manualSearch">Search by bib number or name</label>
+        <input id="manualSearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 1234 or Ali">
+        <ul id="manualResults" class="people"></ul>
+      </div>
+    </div>
+
+    <div id="verifyResult" aria-live="polite"></div>
+  </section>
+
+  <!-- ============ PEOPLE ============ -->
+  <section id="view-people" class="view" aria-label="Participants">
+    <h2>Participants</h2>
+    <div class="card">
+      <input id="peopleSearch" type="search" placeholder="Search name or bib" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search participants">
+      <select id="peopleFilter" aria-label="Filter participants">
+        <option value="all">Everyone</option>
+        <option value="pending">Medal pending</option>
+        <option value="collected">Medal collected</option>
+        <option value="noface">No face registered</option>
+        <option value="notverified">Not verified</option>
+        <option value="duplicates">Had duplicate attempts</option>
+      </select>
+      <p id="peopleCount" class="hint"></p>
+    </div>
+    <ul id="peopleList" class="people"></ul>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="view-settings" class="view" aria-label="Settings and export">
+    <h2>Settings &amp; export</h2>
+
+    <div class="card">
+      <h3>Offline files</h3>
+      <p id="offlineStatus" class="hint"></p>
+      <div class="progress hidden" id="prepareProgress"><div class="bar" id="prepareBar" style="width:0%"></div></div>
+      <button type="button" id="btnPrepare" class="btn">Download / refresh offline files</button>
+    </div>
+
+    <div class="card">
+      <h3>Matching</h3>
+      <label for="thresholdRange">Match strictness: <strong id="thresholdValue"></strong></label>
+      <input id="thresholdRange" type="range" min="0.35" max="0.65" step="0.01">
+      <p class="hint">Lower = stricter (fewer wrong matches, more "no match"). Higher = more lenient (more wrong matches). Default 0.50. Staff always confirm the person by eye.</p>
+      <label class="check">
+        <input id="storeThumbs" type="checkbox">
+        <span>Keep a small face photo for visual comparison (turn off to store numbers only; applies to new registrations).</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <h3>Export &amp; backup</h3>
+      <div class="stack">
+        <button type="button" id="btnExportCsv" class="btn">Participant records (CSV)</button>
+        <button type="button" id="btnExportLog" class="btn">Activity log (CSV)</button>
+        <button type="button" id="btnExportJson" class="btn">Full backup incl. face data (JSON)</button>
+      </div>
+      <div id="exportReady" class="export-ready hidden"></div>
+      <p class="hint">The CSV files contain no face data. The JSON backup contains face data — keep it private.</p>
+      <label for="importFile">Restore from a JSON backup</label>
+      <input id="importFile" type="file" accept=".json,application/json">
+    </div>
+
+    <div class="card">
+      <h3>Storage</h3>
+      <p id="storageStatus" class="hint"></p>
+    </div>
+
+    <div class="card danger-zone">
+      <h3>Danger zone</h3>
+      <button type="button" id="btnClear" class="btn danger">Delete ALL participants and activity</button>
+    </div>
+
+    <div class="card">
+      <h3>About &amp; limits</h3>
+      <p class="hint"><strong>Experimental prototype.</strong> Face matching is a helper, not proof of identity. There is <strong>no liveness detection and no anti-spoofing</strong>: a photo or video of a person may be accepted. Staff must always confirm the person (bib, ID, common sense). Data stays on this device only and is <strong>not synchronised</strong> between phones, so two medal desks using two phones cannot see each other's collections.</p>
+      <p class="hint" id="aboutVersion"></p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <button type="button" class="tab active" data-view="dashboard"><span class="ico">📊</span><span>Dashboard</span></button>
+  <button type="button" class="tab" data-view="register"><span class="ico">➕</span><span>Register</span></button>
+  <button type="button" class="tab" data-view="verify"><span class="ico">✅</span><span>Verify</span></button>
+  <button type="button" class="tab" data-view="people"><span class="ico">👥</span><span>People</span></button>
+  <button type="button" class="tab" data-view="settings"><span class="ico">⚙️</span><span>Settings</span></button>
+</nav>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="db.js"></script>
+<script src="face.js"></script>
+<script src="ui.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
